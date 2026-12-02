@@ -71,6 +71,14 @@
   .login-row span { min-width: 0; overflow-wrap: anywhere; }
   .login-row input { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
     background: var(--bg); color: var(--text); font: inherit; }
+  .login-form { display: grid; gap: 6px; }
+  .login-form label { font-size: .85rem; color: var(--muted); }
+  .login-form input { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; }
+  .login-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .password-row { display: flex; gap: 8px; }
+  .password-row input { flex: 1; }
+  .login-form #login-btn { margin-top: 6px; justify-self: start; }
   .login-row input:focus-visible, .btn:focus-visible, .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .memo-stats { display: flex; gap: 8px 16px; justify-content: space-between; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
   .memo-stats #memo-count { color: var(--good); font-weight: 600; }
@@ -146,10 +154,15 @@
   <section class="account" id="account" aria-live="polite">
     <div id="auth-out" class="hidden">
       <p class="account-title">Masuk untuk menyimpan kata yang sudah kamu hafal</p>
-      <form id="login-form" class="login-row">
-        <label for="login-email" class="sr-only">Email</label>
-        <input id="login-email" type="email" required autocomplete="email" placeholder="email@kampus.ac.id">
-        <button class="btn primary" id="login-btn" type="submit">Kirim link masuk</button>
+      <form id="login-form" class="login-form" novalidate>
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" required autocomplete="username" placeholder="email@kampus.ac.id">
+        <label for="login-password">Kata sandi</label>
+        <div class="password-row">
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Kata sandi">
+          <button class="btn" id="toggle-password" type="button" aria-controls="login-password" aria-pressed="false">Lihat</button>
+        </div>
+        <button class="btn primary" id="login-btn" type="submit">Masuk</button>
       </form>
     </div>
     <div id="auth-in" class="hidden">
@@ -512,7 +525,7 @@ function renderResult() {
   $("tocards").onclick = () => showTab("cards");
 }
 
-/* ---------- Supabase: words table, magic-link login, memorized words (word_progress) ---------- */
+/* ---------- Supabase: words table, email + password login, memorized words (word_progress) ---------- */
 // Settings come from config.js (built by the server from environment variables). Only the public
 // publishable key reaches the browser; Row Level Security decides what each visitor may read or write.
 const CONFIG = window.APP_CONFIG || {};
@@ -601,21 +614,39 @@ async function loadWordsFromDb() {
 }
 
 async function loadProgress() {
-  memorized.clear();
-  if (sb && user) {
+  memorized.clear(); // never keep the previous student's marks on screen
+  const forUser = user;
+  if (sb && forUser) {
+    // RLS returns only this student's own rows.
     const { data, error } = await sb.from("word_progress").select("word_id").eq("memorized", true);
-    if (error) setMsg("Catatan hafalan belum bisa dimuat. Coba muat ulang halaman.", "error");
+    if (user !== forUser) return; // signed out or switched while loading
+    if (error) setMsg(friendlyError(error, "Catatan hafalan belum bisa dimuat."), "error");
     else data.forEach(r => memorized.add(r.word_id));
   }
   updateAccountUI();
   rebuildDeck();
 }
 
+// Turn Supabase errors into plain Indonesian.
+function friendlyError(error, prefix = "") {
+  const msg = (error && (error.message || String(error))) || "";
+  const status = error && error.status;
+  let text;
+  if (/invalid login credentials/i.test(msg)) text = "Email atau kata sandi salah. Periksa lagi lalu coba masuk kembali.";
+  else if (/email not confirmed/i.test(msg)) text = "Akun ini belum dikonfirmasi. Minta admin mengonfirmasi akunmu di Supabase.";
+  else if (/rate limit|too many|over_request/i.test(msg) || status === 429) text = "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
+  else if (/failed to fetch|network|fetch|load failed|timeout/i.test(msg) || status === 0 || (error && error.name === "AuthRetryableFetchError"))
+    text = "Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.";
+  else if (/jwt|session|expired/i.test(msg)) text = "Sesi masuk sudah berakhir. Silakan masuk lagi.";
+  else text = "Terjadi kesalahan. Coba lagi beberapa saat lagi.";
+  return prefix ? `${prefix} ${text}` : text;
+}
+
 async function toggleMemorized() {
   const w = deck[idx];
   if (!w) return;
   if (!user) {
-    setMsg("Masuk dulu dengan email supaya kata yang sudah hafal bisa disimpan.", "error");
+    setMsg("Masuk dulu dengan email dan kata sandi supaya kata yang sudah hafal bisa disimpan.", "error");
     $("login-email").focus();
     return;
   }
@@ -629,7 +660,7 @@ async function toggleMemorized() {
   if (error) {
     was ? memorized.add(w.id) : memorized.delete(w.id); // undo
     updateAccountUI();
-    setMsg("Gagal menyimpan. Periksa koneksi internet lalu coba lagi.", "error");
+    setMsg(friendlyError(error, "Gagal menyimpan."), "error");
   } else {
     setMsg("");
   }
@@ -638,26 +669,63 @@ async function toggleMemorized() {
 $("memo").onclick = toggleMemorized;
 $("only-new").onchange = rebuildDeck;
 
+// Email + password sign-in with Supabase Auth. The password goes straight to Supabase and is never stored here.
+// There is no sign-up form: accounts are created by the admin in the Supabase dashboard.
 $("login-form").addEventListener("submit", async e => {
   e.preventDefault();
   const email = $("login-email").value.trim();
-  if (!email) return;
+  const password = $("login-password").value;
+  if (!email || !password) {
+    setMsg("Isi email dan kata sandi terlebih dahulu.", "error");
+    (email ? $("login-password") : $("login-email")).focus();
+    return;
+  }
   $("login-btn").disabled = true;
-  setMsg("Mengirim link masuk…");
-  const { error } = await sb.auth.signInWithOtp({
-    email, options: { emailRedirectTo: location.origin + location.pathname },
-  });
+  setMsg("Sedang masuk…");
+  let error;
+  try {
+    ({ error } = await sb.auth.signInWithPassword({ email, password }));
+  } catch (err) {
+    error = err; // network failure thrown before Supabase answered
+  }
   $("login-btn").disabled = false;
   if (error) {
-    setMsg(/rate|limit|seconds/i.test(error.message)
-      ? "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi."
-      : "Link belum bisa dikirim: " + error.message, "error");
-  } else {
-    setMsg(`Link masuk sudah dikirim ke ${email}. Buka email itu dan klik linknya di perangkat ini.`, "ok");
+    setMsg(friendlyError(error), "error");
+    $("login-password").select();
+    return;
   }
+  $("login-password").value = "";
+  setMsg("");
 });
 
-$("logout-btn").onclick = async () => { await sb.auth.signOut(); setMsg("Kamu sudah keluar."); };
+$("toggle-password").onclick = () => {
+  const input = $("login-password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("toggle-password").textContent = show ? "Sembunyikan" : "Lihat";
+  $("toggle-password").setAttribute("aria-pressed", String(show));
+};
+
+function clearProgressView() {
+  // Only the screen is cleared; the rows in word_progress stay in the database.
+  memorized.clear();
+  $("only-new").checked = false;
+  updateAccountUI();
+  rebuildDeck();
+}
+
+$("logout-btn").onclick = async () => {
+  $("logout-btn").disabled = true;
+  const { error } = await sb.auth.signOut();
+  $("logout-btn").disabled = false;
+  if (error && !/session/i.test(error.message)) {
+    setMsg(friendlyError(error, "Gagal keluar."), "error");
+    return;
+  }
+  user = null;
+  clearProgressView();
+  setMsg("Kamu sudah keluar. Catatan hafalanmu tetap tersimpan dan muncul lagi saat kamu masuk.", "ok");
+};
 
 async function init() {
   renderCard(); // the source line below says these are backup words until the database answers
@@ -668,7 +736,8 @@ async function init() {
     const next = session ? session.user : null;
     if ((next && next.id) === (user && user.id)) return;
     user = next;
-    if (user) setMsg("");
+    if (!user) { clearProgressView(); return; } // signed out (or session ended): wipe the marks from the screen
+    setMsg("");
     // Run outside the auth callback, as supabase-js recommends.
     setTimeout(loadProgress, 0);
   });
