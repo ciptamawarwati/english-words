@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kosakata Inggris</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --surface: #ffffff; --text: #1f2328; --muted: #6b6f76;
+    --accent: #2f6fdf; --accent-soft: #e6eefc; --good: #1f8a4c; --good-soft: #e3f4ea;
+    --bad: #c23b3b; --bad-soft: #fbe7e7; --border: #e2ded5; --shadow: 0 10px 30px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171b; --surface: #20232a; --text: #eceef1; --muted: #9aa0a8;
+      --accent: #6b9bff; --accent-soft: #24304a; --good: #4cc27f; --good-soft: #1d3527;
+      --bad: #f07272; --bad-soft: #3e2323; --border: #30343c; --shadow: 0 10px 30px rgba(0,0,0,.4);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171b; --surface: #20232a; --text: #eceef1; --muted: #9aa0a8;
+    --accent: #6b9bff; --accent-soft: #24304a; --good: #4cc27f; --good-soft: #1d3527;
+    --bad: #f07272; --bad-soft: #3e2323; --border: #30343c; --shadow: 0 10px 30px rgba(0,0,0,.4);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  header p { margin: 0 0 20px; color: var(--muted); }
+  .tabs { display: flex; gap: 8px; margin-bottom: 24px; background: var(--surface);
+    padding: 6px; border-radius: 12px; border: 1px solid var(--border); }
+  .tabs button { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .tabs button.active { background: var(--accent); color: #fff; }
+  .hidden { display: none !important; }
+
+  /* Flashcards */
+  .progress-row { display: flex; justify-content: space-between; align-items: center;
+    color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  .bar { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; margin-bottom: 20px; }
+  .bar > div { height: 100%; background: var(--accent); transition: width .25s; }
+  .stage { perspective: 1200px; height: 380px; position: relative; touch-action: pan-y; user-select: none; }
+  .card { position: absolute; inset: 0; cursor: grab; }
+  .card.dragging { cursor: grabbing; }
+  .card-inner { position: relative; width: 100%; height: 100%; transition: transform .5s;
+    transform-style: preserve-3d; }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+  .back { transform: rotateY(180deg); background: var(--accent-soft); }
+  .icon { width: 92px; height: 92px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; margin-bottom: 14px; flex-shrink: 0; }
+  .icon svg { width: 60px; height: 60px; display: block; }
+  .icon.small { width: 48px; height: 48px; margin-bottom: 10px; background: var(--surface); }
+  .icon.small svg { width: 30px; height: 30px; }
+  .back.has-photo { justify-content: flex-start; padding: 0 20px 20px; overflow: hidden; }
+  .back.has-photo .icon { display: none; }
+  .photo { margin: 0 -20px 14px; width: calc(100% + 40px); }
+  .photo img { display: block; width: 100%; height: 140px; object-fit: cover; border-radius: 20px 20px 0 0;
+    background: var(--border); }
+  .photo figcaption { font-size: .72rem; color: var(--muted); padding: 4px 12px 0; text-align: right; }
+  .photo a { color: inherit; }
+  .credits { margin-top: 32px; text-align: center; font-size: .8rem; color: var(--muted); }
+  .credits a { color: inherit; }
+  .word { font-size: 2.4rem; font-weight: 700; letter-spacing: -.01em; }
+  .pos { color: var(--muted); font-style: italic; margin-top: 4px; }
+  .hint { position: absolute; bottom: 16px; font-size: .8rem; color: var(--muted); }
+  .meaning { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+  .example { margin-top: 16px; font-size: .95rem; }
+  .example em { display: block; color: var(--muted); margin-top: 4px; font-size: .9rem; }
+  .speak { margin-top: 14px; border: 1px solid var(--border); background: transparent; color: var(--text);
+    border-radius: 99px; padding: 6px 14px; font: inherit; font-size: .85rem; cursor: pointer; }
+  .controls { display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+  .btn { padding: 10px 18px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .tip { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 14px; }
+
+  /* Quiz */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 24px; }
+  .q-word { font-size: 2rem; font-weight: 700; margin: 4px 0 18px; }
+  .q-label { color: var(--muted); font-size: .9rem; }
+  .options { display: grid; gap: 10px; }
+  .opt { text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .opt.correct { background: var(--good-soft); border-color: var(--good); color: var(--good); font-weight: 600; }
+  .opt.wrong { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .opt:disabled { cursor: default; }
+  .feedback { min-height: 24px; margin: 14px 0 0; font-weight: 600; }
+  .score { font-size: 3rem; font-weight: 800; color: var(--accent); margin: 8px 0; }
+  .review { margin-top: 18px; text-align: left; }
+  .review li { margin-bottom: 6px; }
+  .review .x { color: var(--bad); }
+  .center { text-align: center; }
+  @media (max-width: 480px) {
+    .word { font-size: 2rem; } .stage { height: 380px; }
+    .icon { width: 80px; height: 80px; } .icon svg { width: 52px; height: 52px; }
+    .example { font-size: .9rem; }
+    .photo img { height: 112px; }
+    .photo { margin-bottom: 8px; }
+    .has-photo .meaning { font-size: 1.45rem; }
+    .has-photo .example { margin-top: 10px; font-size: .85rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>50 Kosakata Bahasa Inggris</h1>
+    <p>Kosakata akademik penting untuk mahasiswa. Pelajari dengan kartu, lalu uji dirimu dengan kuis.</p>
+  </header>
+
+  <nav class="tabs">
+    <button id="tab-cards" class="active">Kartu Belajar</button>
+    <button id="tab-quiz">Kuis</button>
+  </nav>
+
+  <section id="view-cards">
+    <div class="progress-row"><span id="counter">Kartu 1 / 50</span><button class="btn" id="shuffle" style="padding:6px 12px">Acak urutan</button></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="stage" id="stage"></div>
+    <div class="controls">
+      <button class="btn" id="prev">← Sebelumnya</button>
+      <button class="btn primary" id="flip">Balik kartu</button>
+      <button class="btn" id="next">Berikutnya →</button>
+    </div>
+    <p class="tip">Klik kartu untuk membalik · Geser ke kiri/kanan untuk pindah kartu · Keyboard: ← → dan Spasi</p>
+  </section>
+
+  <section id="view-quiz" class="hidden">
+    <div id="quiz-box" class="panel"></div>
+  </section>
+
+  <footer class="credits">
+    Ikon: <a href="https://phosphoricons.com/" target="_blank" rel="noopener">Phosphor Icons</a> (<a href="licenses/phosphor-icons-LICENSE.txt" target="_blank" rel="noopener">lisensi MIT</a>), diambil melalui <a href="https://iconify.design/" target="_blank" rel="noopener">Iconify</a>.
+  </footer>
+</div>
+
+<script src="icons.js"></script>
+<script>
+const WORDS = [
+  ["achieve","verb","mencapai","She worked hard to achieve her goals.","Dia bekerja keras untuk mencapai tujuannya."],
+  ["analyze","verb","menganalisis","We need to analyze the data carefully.","Kita perlu menganalisis data dengan cermat."],
+  ["approach","noun","pendekatan","This is a new approach to learning.","Ini adalah pendekatan baru dalam belajar."],
+  ["assume","verb","menganggap; berasumsi","Don't assume that everyone agrees with you.","Jangan menganggap semua orang setuju denganmu."],
+  ["benefit","noun","manfaat; keuntungan","Exercise has many health benefits.","Olahraga memiliki banyak manfaat kesehatan."],
+  ["challenge","noun","tantangan","Learning a new language is a challenge.","Belajar bahasa baru adalah sebuah tantangan."],
+  ["consider","verb","mempertimbangkan","Please consider my suggestion.","Tolong pertimbangkan saranku."],
+  ["contribute","verb","berkontribusi; menyumbang","Everyone should contribute to the group project.","Semua orang harus berkontribusi pada proyek kelompok."],
+  ["crucial","adjective","sangat penting; krusial","Sleep is crucial for good health.","Tidur sangat penting untuk kesehatan."],
+  ["define","verb","mendefinisikan","Can you define this word?","Bisakah kamu mendefinisikan kata ini?"],
+  ["demonstrate","verb","menunjukkan; memperagakan","The teacher demonstrated the experiment.","Guru memperagakan eksperimen itu."],
+  ["determine","verb","menentukan","The test will determine your level.","Tes ini akan menentukan levelmu."],
+  ["develop","verb","mengembangkan","He wants to develop his speaking skills.","Dia ingin mengembangkan kemampuan berbicaranya."],
+  ["efficient","adjective","efisien","This method is more efficient.","Metode ini lebih efisien."],
+  ["emphasize","verb","menekankan","The lecturer emphasized the main points.","Dosen menekankan poin-poin utama."],
+  ["encourage","verb","mendorong; menyemangati","My parents encourage me to study abroad.","Orang tuaku mendorongku untuk kuliah di luar negeri."],
+  ["environment","noun","lingkungan","We must protect the environment.","Kita harus melindungi lingkungan."],
+  ["essential","adjective","penting; esensial","Water is essential for life.","Air sangat penting bagi kehidupan."],
+  ["evaluate","verb","mengevaluasi; menilai","We will evaluate the results next week.","Kita akan mengevaluasi hasilnya minggu depan."],
+  ["evidence","noun","bukti","There is no evidence to support that claim.","Tidak ada bukti yang mendukung klaim itu."],
+  ["establish","verb","mendirikan; menetapkan","The university was established in 1950.","Universitas itu didirikan pada tahun 1950."],
+  ["factor","noun","faktor","Price is an important factor.","Harga adalah faktor yang penting."],
+  ["focus","verb","fokus; memusatkan perhatian","I can't focus when it's noisy.","Aku tidak bisa fokus saat bising."],
+  ["identify","verb","mengidentifikasi; mengenali","Can you identify the problem?","Bisakah kamu mengidentifikasi masalahnya?"],
+  ["improve","verb","meningkatkan; memperbaiki","I want to improve my English.","Aku ingin meningkatkan bahasa Inggrisku."],
+  ["indicate","verb","menunjukkan; mengindikasikan","The results indicate a positive trend.","Hasilnya menunjukkan tren yang positif."],
+  ["influence","noun","pengaruh","Friends have a big influence on us.","Teman memiliki pengaruh besar pada kita."],
+  ["involve","verb","melibatkan","The job involves a lot of travel.","Pekerjaan itu melibatkan banyak perjalanan."],
+  ["maintain","verb","mempertahankan; memelihara","It's hard to maintain a high GPA.","Sulit mempertahankan IPK yang tinggi."],
+  ["method","noun","metode; cara","What method did you use?","Metode apa yang kamu gunakan?"],
+  ["obtain","verb","memperoleh; mendapatkan","She obtained a scholarship.","Dia memperoleh beasiswa."],
+  ["opportunity","noun","kesempatan; peluang","This is a great opportunity for you.","Ini adalah kesempatan yang bagus untukmu."],
+  ["participate","verb","berpartisipasi; ikut serta","All students must participate in the discussion.","Semua mahasiswa harus berpartisipasi dalam diskusi."],
+  ["perspective","noun","sudut pandang; perspektif","Try to see it from my perspective.","Cobalah melihatnya dari sudut pandangku."],
+  ["potential","noun","potensi","You have great potential.","Kamu memiliki potensi yang besar."],
+  ["previous","adjective","sebelumnya","I read it in the previous chapter.","Aku membacanya di bab sebelumnya."],
+  ["process","noun","proses","Learning is a long process.","Belajar adalah proses yang panjang."],
+  ["provide","verb","menyediakan; memberikan","The library provides free internet.","Perpustakaan menyediakan internet gratis."],
+  ["purpose","noun","tujuan","What is the purpose of this research?","Apa tujuan dari penelitian ini?"],
+  ["relevant","adjective","relevan; berkaitan","Please give relevant examples.","Tolong berikan contoh yang relevan."],
+  ["require","verb","membutuhkan; mewajibkan","This course requires a lot of reading.","Mata kuliah ini membutuhkan banyak membaca."],
+  ["research","noun","penelitian; riset","She is doing research on climate change.","Dia sedang melakukan penelitian tentang perubahan iklim."],
+  ["resource","noun","sumber daya; sumber","The internet is a useful resource.","Internet adalah sumber yang berguna."],
+  ["respond","verb","menanggapi; merespons","He didn't respond to my message.","Dia tidak menanggapi pesanku."],
+  ["significant","adjective","signifikan; berarti","There was a significant increase in sales.","Ada peningkatan penjualan yang signifikan."],
+  ["strategy","noun","strategi","We need a better study strategy.","Kita butuh strategi belajar yang lebih baik."],
+  ["sufficient","adjective","cukup; memadai","We don't have sufficient time.","Kita tidak memiliki waktu yang cukup."],
+  ["therefore","adverb","oleh karena itu","It rained; therefore, the event was cancelled.","Hujan turun; oleh karena itu, acaranya dibatalkan."],
+  ["various","adjective","berbagai; beragam","There are various ways to learn English.","Ada berbagai cara untuk belajar bahasa Inggris."],
+  ["opinion","noun","pendapat; opini","In my opinion, the movie was great.","Menurut pendapatku, film itu bagus."]
+].map(([word,pos,meaning,ex,exId]) => ({word,pos,meaning,ex,exId}));
+
+const POS_ID = {verb:"kata kerja", noun:"kata benda", adjective:"kata sifat", adverb:"kata keterangan"};
+const $ = id => document.getElementById(id);
+const shuffle = arr => { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Pronunciation MP3s generated with edge-tts (tools/generate_audio.py), stored in audio/<word>.mp3
+let player = null;
+function playWord(word) {
+  if (player) { player.pause(); player.currentTime = 0; }
+  player = new Audio(`audio/${encodeURIComponent(word)}.mp3`);
+  player.play().catch(() => speak(word)); // fall back to browser voice if the file can't play
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+
+// Icons come from icons.js (Iconify, see ICON-CREDITS.md). Words without a fitting icon show none.
+function iconHTML(word, size = "") {
+  const ic = (typeof ICONS !== "undefined") && ICONS[word];
+  if (!ic) return "";
+  return `<div class="icon ${size}" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ic.w} ${ic.h}">${ic.body}</svg></div>`;
+}
+
+/* ---------- Tabs ---------- */
+function showTab(name) {
+  $("tab-cards").classList.toggle("active", name === "cards");
+  $("tab-quiz").classList.toggle("active", name === "quiz");
+  $("view-cards").classList.toggle("hidden", name !== "cards");
+  $("view-quiz").classList.toggle("hidden", name !== "quiz");
+  if (name === "quiz" && !quiz) renderQuizStart();
+}
+$("tab-cards").onclick = () => showTab("cards");
+$("tab-quiz").onclick = () => showTab("quiz");
+
+/* ---------- Flashcards ---------- */
+let deck = WORDS.slice(), idx = 0, card = null;
+
+function renderCard() {
+  const w = deck[idx];
+  $("counter").textContent = `Kartu ${idx+1} / ${deck.length}`;
+  $("bar").style.width = ((idx+1)/deck.length*100) + "%";
+  $("prev").disabled = idx === 0;
+  $("next").disabled = idx === deck.length - 1;
+  $("stage").innerHTML = `
+    <div class="card" id="card">
+      <div class="card-inner">
+        <div class="face front">
+          ${iconHTML(w.word)}
+          <div class="word">${esc(w.word)}</div>
+          <div class="pos">${w.pos} · ${POS_ID[w.pos]}</div>
+          <button class="speak" data-speak>🔊 Dengarkan</button>
+          <div class="hint">Klik untuk melihat arti</div>
+        </div>
+        <div class="face back">
+          ${iconHTML(w.word, "small")}
+          <div class="meaning">${esc(w.meaning)}</div>
+          <div class="pos">${esc(w.word)} (${POS_ID[w.pos]})</div>
+          <div class="example">"${esc(w.ex)}"<em>${esc(w.exId)}</em></div>
+        </div>
+      </div>
+    </div>`;
+  card = $("card");
+  card.querySelector("[data-speak]").addEventListener("click", e => { e.stopPropagation(); playWord(w.word); });
+  card.querySelector("[data-speak]").addEventListener("pointerdown", e => e.stopPropagation());
+  attachSwipe(card);
+  showPhoto(w.word, card);
+}
+
+/* ---------- Photos (Unsplash via local backend server.py; the API key stays on the server) ---------- */
+const photoCache = {};
+function loadPhoto(word) {
+  if (!location.protocol.startsWith("http")) return Promise.resolve(null); // opened as a file: no backend
+  if (!(word in photoCache)) {
+    photoCache[word] = fetch(`api/photo/${encodeURIComponent(word)}`)
+      .then(async r => {
+        const data = await r.json().catch(() => null);
+        if (r.ok && data && data.image) return data;
+        if (r.status !== 404 && data && data.error) console.warn("Foto:", data.error);
+        if (r.status !== 404) delete photoCache[word]; // retry later (e.g. after the key is added)
+        return null;
+      })
+      .catch(() => { delete photoCache[word]; return null; });
+  }
+  return photoCache[word];
+}
+
+async function showPhoto(word, el) {
+  const p = await loadPhoto(word);
+  if (!p || el !== card) return; // card changed while loading
+  const back = el.querySelector(".back");
+  const fig = document.createElement("figure");
+  fig.className = "photo";
+  fig.innerHTML = `<img src="${esc(p.image)}" alt="${esc(p.alt)}" loading="lazy">
+    <figcaption>Foto: <a href="${esc(p.photographer_url)}" target="_blank" rel="noopener">${esc(p.photographer)}</a>
+    di <a href="${esc(p.unsplash_url)}" target="_blank" rel="noopener">Unsplash</a></figcaption>`;
+  fig.querySelectorAll("a").forEach(a => {
+    a.addEventListener("pointerdown", e => e.stopPropagation());
+    a.addEventListener("click", e => e.stopPropagation());
+  });
+  back.prepend(fig);
+  back.classList.add("has-photo");
+}
+
+function flip() { card && card.classList.toggle("flipped"); }
+
+function go(dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= deck.length) { snapBack(); return; }
+  card.style.transition = "transform .25s ease, opacity .25s";
+  card.style.transform = `translateX(${dir > 0 ? -120 : 120}%) rotate(${dir > 0 ? -12 : 12}deg)`;
+  card.style.opacity = "0";
+  setTimeout(() => { idx = target; renderCard(); }, 220);
+}
+function snapBack() {
+  card.style.transition = "transform .25s ease";
+  card.style.transform = "";
+}
+
+function attachSwipe(el) {
+  let startX = 0, dx = 0, down = false, moved = false;
+  el.addEventListener("pointerdown", e => {
+    down = true; moved = false; startX = e.clientX; dx = 0;
+    el.setPointerCapture(e.pointerId); el.style.transition = "none"; el.classList.add("dragging");
+  });
+  el.addEventListener("pointermove", e => {
+    if (!down) return;
+    dx = e.clientX - startX;
+    if (Math.abs(dx) > 6) moved = true;
+    el.style.transform = `translateX(${dx}px) rotate(${dx/20}deg)`;
+  });
+  const end = () => {
+    if (!down) return;
+    down = false; el.classList.remove("dragging");
+    if (!moved) { el.style.transform = ""; flip(); return; }
+    if (dx < -80) go(1);
+    else if (dx > 80) go(-1);
+    else snapBack();
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", () => { down = false; el.classList.remove("dragging"); snapBack(); });
+}
+
+$("flip").onclick = flip;
+$("next").onclick = () => go(1);
+$("prev").onclick = () => go(-1);
+$("shuffle").onclick = () => { deck = shuffle(WORDS); idx = 0; renderCard(); };
+document.addEventListener("keydown", e => {
+  if ($("view-cards").classList.contains("hidden")) return;
+  if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key === " ") { e.preventDefault(); flip(); }
+});
+
+/* ---------- Quiz ---------- */
+const QUIZ_LEN = 10;
+let quiz = null;
+
+function renderQuizStart() {
+  quiz = null;
+  $("quiz-box").innerHTML = `
+    <div class="center">
+      <h2 style="margin-top:0">Kuis Kosakata</h2>
+      <p style="color:var(--muted)">${QUIZ_LEN} soal pilihan ganda, diambil acak dari 50 kata. Setiap kali mulai, soalnya berbeda.</p>
+      <button class="btn primary" id="start">Mulai Kuis</button>
+    </div>`;
+  $("start").onclick = startQuiz;
+}
+
+function startQuiz() {
+  const picked = shuffle(WORDS).slice(0, QUIZ_LEN);
+  const questions = picked.map((w, i) => {
+    const reverse = i % 2 === 1; // half: Indonesian -> English
+    const wrong = shuffle(WORDS.filter(x => x !== w)).slice(0, 3);
+    const options = shuffle([w, ...wrong]);
+    return { w, reverse, options };
+  });
+  quiz = { questions, i: 0, score: 0, answers: [] };
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = quiz.questions[quiz.i];
+  const prompt = q.reverse ? q.w.meaning : q.w.word;
+  const label = q.reverse ? "Apa bahasa Inggris dari kata ini?" : "Apa arti kata ini dalam bahasa Indonesia?";
+  $("quiz-box").innerHTML = `
+    <div class="progress-row"><span>Soal ${quiz.i+1} / ${QUIZ_LEN}</span><span>Skor: ${quiz.score}</span></div>
+    <div class="bar"><div style="width:${(quiz.i)/QUIZ_LEN*100}%"></div></div>
+    <div class="q-label">${label}</div>
+    <div class="q-word">${esc(prompt)}</div>
+    <div class="options">
+      ${q.options.map((o, k) => `<button class="opt" data-k="${k}">${String.fromCharCode(65+k)}. ${esc(q.reverse ? o.word : o.meaning)}</button>`).join("")}
+    </div>
+    <p class="feedback" id="fb"></p>
+    <div class="center"><button class="btn primary hidden" id="nextq">${quiz.i === QUIZ_LEN-1 ? "Lihat Hasil" : "Soal Berikutnya →"}</button></div>`;
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(+b.dataset.k));
+  $("nextq").onclick = () => { quiz.i++; quiz.i < QUIZ_LEN ? renderQuestion() : renderResult(); };
+}
+
+function answer(k) {
+  const q = quiz.questions[quiz.i];
+  const chosen = q.options[k];
+  const ok = chosen === q.w;
+  if (ok) quiz.score++;
+  quiz.answers.push({ q, chosen, ok });
+  document.querySelectorAll(".opt").forEach((b, j) => {
+    b.disabled = true;
+    if (q.options[j] === q.w) b.classList.add("correct");
+    else if (j === k) b.classList.add("wrong");
+  });
+  const fb = $("fb");
+  fb.style.color = ok ? "var(--good)" : "var(--bad)";
+  fb.textContent = ok ? "Benar! 🎉" : `Kurang tepat. Jawaban: ${q.w.word} = ${q.w.meaning}`;
+  $("nextq").classList.remove("hidden");
+}
+
+function renderResult() {
+  const s = quiz.score;
+  const msg = s === 10 ? "Sempurna! Luar biasa! 🏆" : s >= 8 ? "Hebat! Kamu hampir menguasai semuanya." :
+              s >= 5 ? "Lumayan! Ulangi kartu belajar untuk kata yang salah." : "Tetap semangat! Pelajari lagi kartunya, lalu coba kembali.";
+  const wrong = quiz.answers.filter(a => !a.ok);
+  $("quiz-box").innerHTML = `
+    <div class="center">
+      <h2 style="margin:0">Hasil Kuis</h2>
+      <div class="score">${s} / ${QUIZ_LEN}</div>
+      <p>${msg}</p>
+    </div>
+    ${wrong.length ? `<div class="review"><strong>Kata yang perlu diulang:</strong><ul>
+      ${wrong.map(a => `<li><b>${esc(a.q.w.word)}</b> = ${esc(a.q.w.meaning)} <span class="x">(jawabanmu: ${esc(a.q.reverse ? a.chosen.word : a.chosen.meaning)})</span></li>`).join("")}
+    </ul></div>` : ""}
+    <div class="controls">
+      <button class="btn primary" id="again">Coba Lagi</button>
+      <button class="btn" id="tocards">Kembali ke Kartu</button>
+    </div>`;
+  $("again").onclick = startQuiz;
+  $("tocards").onclick = () => showTab("cards");
+}
+
+renderCard();
+</script>
+</body>
+</html>

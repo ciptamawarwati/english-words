@@ -1,0 +1,25 @@
+# Rahasia & variabel lingkungan: jangan pernah diunggah
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Lingkungan Python & cache lokal
+.venv/
+.cache/
+__pycache__/
+*.part
+
+# Vercel / editor / sistem
+.vercel/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/
+
+# Pengaturan lokal Claude Code
+.claude/settings.local.json

@@ -1,0 +1,8 @@
+# Not needed on Vercel (local tools and the local-only server)
+.venv/
+.cache/
+.claude/
+tools/
+server.py
+.env
+.env.*
