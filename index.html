@@ -64,6 +64,26 @@
     background: var(--border); }
   .photo figcaption { font-size: .72rem; color: var(--muted); padding: 4px 12px 0; text-align: right; }
   .photo a { color: inherit; }
+  .account { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 16px; display: grid; gap: 10px; }
+  .account-title { margin: 0 0 8px; font-weight: 600; }
+  .login-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .login-row span { min-width: 0; overflow-wrap: anywhere; }
+  .login-row input { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; }
+  .login-row input:focus-visible, .btn:focus-visible, .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .memo-stats { display: flex; gap: 8px 16px; justify-content: space-between; flex-wrap: wrap; color: var(--muted); font-size: .9rem; }
+  .memo-stats #memo-count { color: var(--good); font-weight: 600; }
+  .check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .auth-msg { margin: 0; font-size: .88rem; color: var(--muted); }
+  .auth-msg:empty { display: none; }
+  .auth-msg.ok { color: var(--good); }
+  .auth-msg.error { color: var(--bad); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .btn.memo.on { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .badge { position: absolute; top: 14px; right: 14px; background: var(--good-soft); color: var(--good);
+    border: 1px solid var(--good); border-radius: 99px; padding: 2px 10px; font-size: .78rem; font-weight: 600; }
+  .done-card .word { font-size: 1.6rem; }
   .credits { margin-top: 32px; text-align: center; font-size: .8rem; color: var(--muted); }
   .credits a { color: inherit; }
   .word { font-size: 2.4rem; font-weight: 700; letter-spacing: -.01em; }
@@ -117,6 +137,28 @@
     <p>Kosakata akademik penting untuk mahasiswa. Pelajari dengan kartu, lalu uji dirimu dengan kuis.</p>
   </header>
 
+  <section class="account" id="account" aria-live="polite">
+    <div id="auth-out" class="hidden">
+      <p class="account-title">Masuk untuk menyimpan kata yang sudah kamu hafal</p>
+      <form id="login-form" class="login-row">
+        <label for="login-email" class="sr-only">Email</label>
+        <input id="login-email" type="email" required autocomplete="email" placeholder="email@kampus.ac.id">
+        <button class="btn primary" id="login-btn" type="submit">Kirim link masuk</button>
+      </form>
+    </div>
+    <div id="auth-in" class="hidden">
+      <div class="login-row">
+        <span>Masuk sebagai <strong id="user-email"></strong></span>
+        <button class="btn" id="logout-btn" type="button">Keluar</button>
+      </div>
+      <div class="memo-stats">
+        <span id="memo-count">Sudah hafal: 0 / 50</span>
+        <label class="check"><input type="checkbox" id="only-new"> Latih yang belum hafal saja</label>
+      </div>
+    </div>
+    <p id="auth-msg" class="auth-msg"></p>
+  </section>
+
   <nav class="tabs">
     <button id="tab-cards" class="active">Kartu Belajar</button>
     <button id="tab-quiz">Kuis</button>
@@ -131,6 +173,9 @@
       <button class="btn primary" id="flip">Balik kartu</button>
       <button class="btn" id="next">Berikutnya →</button>
     </div>
+    <div class="controls">
+      <button class="btn memo" id="memo" type="button" aria-pressed="false">☆ Tandai sudah hafal</button>
+    </div>
     <p class="tip">Klik kartu untuk membalik · Geser ke kiri/kanan untuk pindah kartu · Keyboard: ← → dan Spasi</p>
   </section>
 
@@ -144,8 +189,10 @@
 </div>
 
 <script src="icons.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const WORDS = [
+// Fallback copy of the vocabulary, used when Supabase can't be reached (offline, opened as a file).
+const LOCAL_WORDS = [
   ["achieve","verb","mencapai","She worked hard to achieve her goals.","Dia bekerja keras untuk mencapai tujuannya."],
   ["analyze","verb","menganalisis","We need to analyze the data carefully.","Kita perlu menganalisis data dengan cermat."],
   ["approach","noun","pendekatan","This is a new approach to learning.","Ini adalah pendekatan baru dalam belajar."],
@@ -197,6 +244,8 @@ const WORDS = [
   ["various","adjective","berbagai; beragam","There are various ways to learn English.","Ada berbagai cara untuk belajar bahasa Inggris."],
   ["opinion","noun","pendapat; opini","In my opinion, the movie was great.","Menurut pendapatku, film itu bagus."]
 ].map(([word,pos,meaning,ex,exId]) => ({word,pos,meaning,ex,exId}));
+let WORDS = LOCAL_WORDS;
+let fromDb = false; // true once the words come from the Supabase "words" table
 
 const POS_ID = {verb:"kata kerja", noun:"kata benda", adjective:"kata sifat", adverb:"kata keterangan"};
 const $ = id => document.getElementById(id);
@@ -219,8 +268,8 @@ function speak(text) {
 }
 
 // Icons come from icons.js (Iconify, see ICON-CREDITS.md). Words without a fitting icon show none.
-function iconHTML(word, size = "") {
-  const ic = (typeof ICONS !== "undefined") && ICONS[word];
+function iconHTML(w, size = "") {
+  const ic = w.icon || ((typeof ICONS !== "undefined") && ICONS[w.word]);
   if (!ic) return "";
   return `<div class="icon ${size}" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ic.w} ${ic.h}">${ic.body}</svg></div>`;
 }
@@ -240,6 +289,17 @@ $("tab-quiz").onclick = () => showTab("quiz");
 let deck = WORDS.slice(), idx = 0, card = null;
 
 function renderCard() {
+  if (!deck.length) {
+    $("counter").textContent = "Kartu 0 / 0";
+    $("bar").style.width = "100%";
+    $("prev").disabled = $("next").disabled = $("flip").disabled = $("memo").disabled = true;
+    $("stage").innerHTML = `<div class="face done-card"><div class="word">Semua kata sudah hafal!</div>
+      <p class="pos">Matikan "Latih yang belum hafal saja" untuk mengulang semua kartu.</p></div>`;
+    card = null;
+    return;
+  }
+  $("flip").disabled = false;
+  idx = Math.min(idx, deck.length - 1);
   const w = deck[idx];
   $("counter").textContent = `Kartu ${idx+1} / ${deck.length}`;
   $("bar").style.width = ((idx+1)/deck.length*100) + "%";
@@ -249,14 +309,15 @@ function renderCard() {
     <div class="card" id="card">
       <div class="card-inner">
         <div class="face front">
-          ${iconHTML(w.word)}
+          <span class="badge" ${isMemorized(w) ? "" : "hidden"}>✓ Sudah hafal</span>
+          ${iconHTML(w)}
           <div class="word">${esc(w.word)}</div>
           <div class="pos">${w.pos} · ${POS_ID[w.pos]}</div>
           <button class="speak" data-speak>🔊 Dengarkan</button>
           <div class="hint">Klik untuk melihat arti</div>
         </div>
         <div class="face back">
-          ${iconHTML(w.word, "small")}
+          ${iconHTML(w, "small")}
           <div class="meaning">${esc(w.meaning)}</div>
           <div class="pos">${esc(w.word)} (${POS_ID[w.pos]})</div>
           <div class="example">"${esc(w.ex)}"<em>${esc(w.exId)}</em></div>
@@ -267,7 +328,8 @@ function renderCard() {
   card.querySelector("[data-speak]").addEventListener("click", e => { e.stopPropagation(); playWord(w.word); });
   card.querySelector("[data-speak]").addEventListener("pointerdown", e => e.stopPropagation());
   attachSwipe(card);
-  showPhoto(w.word, card);
+  showPhoto(w, card);
+  updateMemoButton();
 }
 
 /* ---------- Photos (Unsplash via local backend server.py; the API key stays on the server) ---------- */
@@ -288,15 +350,18 @@ function loadPhoto(word) {
   return photoCache[word];
 }
 
-async function showPhoto(word, el) {
-  const p = await loadPhoto(word);
+const UNSPLASH_HOME = "https://unsplash.com/?utm_source=kosakata_inggris&utm_medium=referral";
+
+async function showPhoto(w, el) {
+  // Words from the database carry their photo; no photo there means "none on purpose".
+  const p = fromDb ? w.photo : await loadPhoto(w.word);
   if (!p || el !== card) return; // card changed while loading
   const back = el.querySelector(".back");
   const fig = document.createElement("figure");
   fig.className = "photo";
   fig.innerHTML = `<img src="${esc(p.image)}" alt="${esc(p.alt)}" loading="lazy">
     <figcaption>Foto: <a href="${esc(p.photographer_url)}" target="_blank" rel="noopener">${esc(p.photographer)}</a>
-    di <a href="${esc(p.unsplash_url)}" target="_blank" rel="noopener">Unsplash</a></figcaption>`;
+    di <a href="${esc(p.unsplash_url || UNSPLASH_HOME)}" target="_blank" rel="noopener">Unsplash</a></figcaption>`;
   fig.querySelectorAll("a").forEach(a => {
     a.addEventListener("pointerdown", e => e.stopPropagation());
     a.addEventListener("click", e => e.stopPropagation());
@@ -347,7 +412,7 @@ function attachSwipe(el) {
 $("flip").onclick = flip;
 $("next").onclick = () => go(1);
 $("prev").onclick = () => go(-1);
-$("shuffle").onclick = () => { deck = shuffle(WORDS); idx = 0; renderCard(); };
+$("shuffle").onclick = () => { shuffled = true; rebuildDeck(); };
 document.addEventListener("keydown", e => {
   if ($("view-cards").classList.contains("hidden")) return;
   if (e.key === "ArrowRight") go(1);
@@ -439,7 +504,148 @@ function renderResult() {
   $("tocards").onclick = () => showTab("cards");
 }
 
-renderCard();
+/* ---------- Supabase: words table, magic-link login, memorized words (word_progress) ---------- */
+// Public browser key: safe to ship. Row Level Security decides what each visitor may read or write.
+const SUPABASE_URL = "https://vvvuvrfwiwbrlcwsxdrx.supabase.co";
+const SUPABASE_KEY = "sb_publishable_K7znmeNMpqrRDlwkv575cQ_mDVcFsSE";
+const sb = (window.supabase && location.protocol.startsWith("http"))
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+let user = null;
+let shuffled = false;
+const memorized = new Set(); // word ids the signed-in student has memorized
+
+function isMemorized(w) { return w.id != null && memorized.has(w.id); }
+
+function rebuildDeck() {
+  const current = deck[idx] && deck[idx].word;
+  let list = shuffled ? shuffle(WORDS) : WORDS.slice();
+  if (user && $("only-new").checked) list = list.filter(w => !isMemorized(w));
+  deck = list;
+  const keep = deck.findIndex(w => w.word === current);
+  idx = keep >= 0 ? keep : 0;
+  renderCard();
+}
+
+function setMsg(text, kind = "") {
+  $("auth-msg").textContent = text;
+  $("auth-msg").className = "auth-msg " + kind;
+}
+
+function updateAccountUI() {
+  const ready = !!(sb && fromDb);
+  $("account").classList.toggle("hidden", !ready);
+  $("auth-out").classList.toggle("hidden", !ready || !!user);
+  $("auth-in").classList.toggle("hidden", !ready || !user);
+  if (user) $("user-email").textContent = user.email || "";
+  $("memo-count").textContent = `Sudah hafal: ${memorized.size} / ${WORDS.length}`;
+  $("memo").closest(".controls").classList.toggle("hidden", !ready);
+  updateMemoButton();
+}
+
+function updateMemoButton() {
+  const w = deck[idx];
+  const on = !!(w && isMemorized(w));
+  const b = $("memo");
+  b.disabled = !w;
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", String(on));
+  b.textContent = on ? "✓ Sudah hafal" : "☆ Tandai sudah hafal";
+  const badge = card && card.querySelector(".badge");
+  if (badge) badge.hidden = !on;
+}
+
+async function loadWordsFromDb() {
+  if (!sb) return;
+  const { data, error } = await sb.from("words")
+    .select("id, sort_order, word, part_of_speech, meaning_id, example_en, example_id, audio_path, icon_id, icon_svg_body, icon_width, icon_height, photo_url, photo_alt, photo_photographer, photo_photographer_url, photo_page_url")
+    .order("sort_order");
+  if (error || !data || !data.length) { console.warn("Supabase words:", error && error.message); return; }
+  WORDS = data.map(r => ({
+    id: r.id, word: r.word, pos: r.part_of_speech, meaning: r.meaning_id, ex: r.example_en, exId: r.example_id,
+    icon: r.icon_svg_body ? { w: r.icon_width, h: r.icon_height, body: r.icon_svg_body } : null,
+    photo: r.photo_url ? { image: r.photo_url, alt: r.photo_alt, photographer: r.photo_photographer,
+                           photographer_url: r.photo_photographer_url, photo_page: r.photo_page_url } : null,
+  }));
+  fromDb = true;
+  rebuildDeck();
+}
+
+async function loadProgress() {
+  memorized.clear();
+  if (sb && user) {
+    const { data, error } = await sb.from("word_progress").select("word_id").eq("memorized", true);
+    if (error) setMsg("Catatan hafalan belum bisa dimuat. Coba muat ulang halaman.", "error");
+    else data.forEach(r => memorized.add(r.word_id));
+  }
+  updateAccountUI();
+  rebuildDeck();
+}
+
+async function toggleMemorized() {
+  const w = deck[idx];
+  if (!w) return;
+  if (!user) {
+    setMsg("Masuk dulu dengan email supaya kata yang sudah hafal bisa disimpan.", "error");
+    $("login-email").focus();
+    return;
+  }
+  const was = isMemorized(w);
+  was ? memorized.delete(w.id) : memorized.add(w.id); // show the change right away
+  updateAccountUI();
+  const req = was
+    ? sb.from("word_progress").delete().eq("user_id", user.id).eq("word_id", w.id)
+    : sb.from("word_progress").upsert({ user_id: user.id, word_id: w.id, memorized: true, memorized_at: new Date().toISOString() });
+  const { error } = await req;
+  if (error) {
+    was ? memorized.add(w.id) : memorized.delete(w.id); // undo
+    updateAccountUI();
+    setMsg("Gagal menyimpan. Periksa koneksi internet lalu coba lagi.", "error");
+  } else {
+    setMsg("");
+  }
+}
+
+$("memo").onclick = toggleMemorized;
+$("only-new").onchange = rebuildDeck;
+
+$("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("login-email").value.trim();
+  if (!email) return;
+  $("login-btn").disabled = true;
+  setMsg("Mengirim link masuk…");
+  const { error } = await sb.auth.signInWithOtp({
+    email, options: { emailRedirectTo: location.origin + location.pathname },
+  });
+  $("login-btn").disabled = false;
+  if (error) {
+    setMsg(/rate|limit|seconds/i.test(error.message)
+      ? "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi."
+      : "Link belum bisa dikirim: " + error.message, "error");
+  } else {
+    setMsg(`Link masuk sudah dikirim ke ${email}. Buka email itu dan klik linknya di perangkat ini.`, "ok");
+  }
+});
+
+$("logout-btn").onclick = async () => { await sb.auth.signOut(); setMsg("Kamu sudah keluar."); };
+
+async function init() {
+  renderCard(); // show the built-in words immediately
+  updateAccountUI();
+  if (!sb) return;
+  await loadWordsFromDb();
+  sb.auth.onAuthStateChange((_event, session) => {
+    const next = session ? session.user : null;
+    if ((next && next.id) === (user && user.id)) return;
+    user = next;
+    if (user) setMsg("");
+    // Run outside the auth callback, as supabase-js recommends.
+    setTimeout(loadProgress, 0);
+  });
+  updateAccountUI();
+}
+init();
 </script>
 </body>
 </html>
