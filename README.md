@@ -20,9 +20,11 @@ Situs belajar 50 kosakata akademik bahasa Inggris untuk mahasiswa Indonesia. Isi
 
 | Nama | Isi |
 |---|---|
-| `UNSPLASH_ACCESS_KEY` | Access Key dari https://unsplash.com/oauth/applications |
+| `UNSPLASH_ACCESS_KEY` | Access Key dari https://unsplash.com/oauth/applications (rahasia, hanya di server) |
+| `SUPABASE_URL` | Project URL Supabase, misalnya `https://<project-ref>.supabase.co` (publik) |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable key Supabase, `sb_publishable_...` (publik) |
 
-API key hanya dipakai di sisi server (`api/photo.py`). Browser hanya menerima alamat foto dan nama fotografer. File `.env` tidak ikut diunggah ke GitHub (lihat `.gitignore`).
+Key Unsplash hanya dipakai di sisi server (`api/photo.py`). Browser hanya menerima alamat foto dan nama fotografer. Nilai Supabase dikirim ke browser lewat `/config.js` (dibuat oleh `api/config.py` atau `server.py`), yang menolak secret key atau service_role key. File `.env` dan `.env.local` tidak ikut diunggah ke GitHub (lihat `.gitignore`).
 
 ## Menjalankan di komputer
 

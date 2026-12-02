@@ -1,7 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/api/photo/:word", "destination": "/api/photo?word=:word" }
+    { "source": "/api/photo/:word", "destination": "/api/photo?word=:word" },
+    { "source": "/config.js", "destination": "/api/config" }
   ],
   "headers": [
     {

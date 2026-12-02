@@ -13,6 +13,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from api.config import build_config_js  # shared with the Vercel function (/config.js)
 from api.photo import PHOTO_QUERIES, lookup  # shared with the Vercel function
 
 ROOT = Path(__file__).resolve().parent
@@ -27,15 +28,21 @@ PUBLIC_DIRS = {"audio", "licenses"}
 _cache_lock = threading.Lock()
 
 
+def read_env(name: str) -> str:
+    """Read one variable from .env (then .env.local) on every call, so editing needs no restart."""
+    value = ""
+    for path in (ENV_FILE, ROOT / ".env.local"):
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line.startswith(name + "="):
+                value = line.split("=", 1)[1].strip().strip('"').strip("'")
+    return value
+
+
 def read_key() -> str:
-    """Read UNSPLASH_ACCESS_KEY from .env on every call, so editing .env needs no restart."""
-    if not ENV_FILE.exists():
-        return ""
-    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("UNSPLASH_ACCESS_KEY="):
-            return line.split("=", 1)[1].strip().strip('"').strip("'")
-    return ""
+    return read_env("UNSPLASH_ACCESS_KEY")
 
 
 def load_cache() -> dict:
@@ -81,6 +88,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+        if path == "/config.js":
+            body = build_config_js(read_env).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path.startswith("/api/photo/"):
             status, data = get_photo(path[len("/api/photo/"):].lower())
             return self._json(status, data)
