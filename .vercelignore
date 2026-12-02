@@ -6,3 +6,4 @@ tools/
 server.py
 .env
 .env.*
+.mcp.json
